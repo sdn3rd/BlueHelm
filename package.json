@@ -1,0 +1,25 @@
+{
+  "name": "bluehelm",
+  "version": "0.61.1",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "worker",
+    "web"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c blue,magenta \"npm:dev:api\" \"npm:dev:web\"",
+    "dev:api": "npm --workspace worker run dev",
+    "dev:web": "npm --workspace web run dev",
+    "build": "npm --workspace web run build",
+    "typecheck": "npm --workspace worker run typecheck && npm --workspace web run typecheck",
+    "deploy:worker": "npm --workspace worker run deploy",
+    "deploy:web": "wrangler pages deploy web/dist --project-name=bluehelm --branch=main --commit-dirty=true --commit-message=\"deploy\""
+  },
+  "devDependencies": {
+    "concurrently": "^9.0.1",
+    "prettier": "^3.3.3",
+    "typescript": "^5.6.3",
+    "wrangler": "^4.0.0"
+  }
+}

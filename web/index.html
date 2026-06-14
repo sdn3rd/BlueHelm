@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="mask-icon" href="/bluehelm-mark-mono.svg" color="#38bdf8" />
+    <link rel="apple-touch-icon" href="/bluehelm-appicon.svg" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+
+    <title>BlueHelm — a gallery-first console for Bluesky</title>
+    <meta
+      name="description"
+      content="BlueHelm turns Bluesky into an auto-updating tile gallery of posts and media with filters — watch content flow in instead of scrolling a timeline. Your accounts and data stay in your browser."
+    />
+    <meta
+      name="keywords"
+      content="Bluesky, AT Protocol, atproto, Bluesky client, Bluesky gallery, Bluesky viewer, social media dashboard, Bluesky automation"
+    />
+    <link rel="canonical" href="https://bluehelm.app/" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#04060f" />
+    <meta name="robots" content="index, follow" />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="BlueHelm" />
+    <meta property="og:title" content="BlueHelm — a gallery-first console for Bluesky" />
+    <meta
+      property="og:description"
+      content="An auto-updating tile gallery of Bluesky posts and media with filters, instead of scrolling a timeline. Your data stays in your browser."
+    />
+    <meta property="og:url" content="https://bluehelm.app/" />
+    <meta property="og:image" content="https://bluehelm.app/preview.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:type" content="image/jpeg" />
+
+    <!-- Twitter -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="BlueHelm — a gallery-first console for Bluesky" />
+    <meta
+      name="twitter:description"
+      content="An auto-updating tile gallery of Bluesky posts and media with filters, instead of scrolling a timeline."
+    />
+    <meta name="twitter:image" content="https://bluehelm.app/preview.jpg" />
+
+    <!-- Structured data -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "BlueHelm",
+        "url": "https://bluehelm.app/",
+        "image": "https://bluehelm.app/preview.jpg",
+        "applicationCategory": "SocialNetworkingApplication",
+        "operatingSystem": "Web",
+        "description": "A gallery-first console for Bluesky: an auto-updating tile gallery of posts and media with filters, instead of scrolling a timeline. Local-first — your accounts and data stay in your browser.",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+      }
+    </script>
+  </head>
+  <body class="bg-ink-950 text-ink-100 antialiased">
+    <div id="root"></div>
+    <noscript>
+      <main style="max-width: 42rem; margin: 0 auto; padding: 2rem; font-family: system-ui, sans-serif; color: #cdd7ea; background: #04060f;">
+        <h1>BlueHelm — a gallery-first console for Bluesky</h1>
+        <p>
+          BlueHelm turns Bluesky into an <strong>auto-updating tile gallery</strong>
+          of posts and media, with filters for text / image / video, SFW / NSFW,
+          and per account — so content flows in to you instead of you scrolling a
+          timeline. It's a local-first web app: your connected accounts, cached
+          posts, and settings stay in your browser and are never uploaded.
+        </p>
+        <p>BlueHelm requires JavaScript. Learn more:</p>
+        <ul>
+          <li><a href="/faq">FAQ — what BlueHelm is and how your data is handled</a></li>
+          <li><a href="/tos">Terms of Service</a></li>
+          <li><a href="/privacy">Privacy Policy</a></li>
+        </ul>
+        <p>Not affiliated with Bluesky. Built on the AT Protocol.</p>
+      </main>
+    </noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

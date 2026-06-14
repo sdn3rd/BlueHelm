@@ -1,0 +1,35 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "bluehelm-api",
+  "main": "src/index.ts",
+  // No account_id committed — wrangler auto-selects when your token has a
+  // single account, else set CLOUDFLARE_ACCOUNT_ID in your environment.
+  "compatibility_date": "2025-01-01",
+  "compatibility_flags": ["nodejs_compat"],
+  // FORKERS: change this to your own custom domain, or delete the whole
+  // "routes" line to deploy to the free *.workers.dev subdomain only.
+  // Cloudflare provisions DNS + cert automatically for a domain on your
+  // account. workers_dev stays on so the *.workers.dev URL also works.
+  "routes": [{ "pattern": "api.bluehelm.app", "custom_domain": true }],
+  "workers_dev": true,
+  "vars": {
+    "DEFAULT_SERVICE": "https://bsky.social",
+    // Auth: where the OAuth callback bounces the browser back to, and the
+    // ToS version consent is recorded against. SESSION_SECRET + ADMIN_EMAIL
+    // + the per-provider client IDs/secrets are `wrangler secret put`.
+    "APP_ORIGIN": "https://bluehelm.app",
+    "TOS_VERSION": "2026-06-13"
+  },
+  // Identity + consent store for optional sign-in. Binding name MUST be `DB`
+  // (the worker reads env.DB in src/auth/*). FORKERS: create your own with
+  //   wrangler d1 create bluehelm-auth
+  // then paste the printed database_id below and apply migrations/0001_init.sql.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "bluehelm-auth",
+      "database_id": "00000000-0000-0000-0000-000000000000"
+    }
+  ],
+  "observability": { "enabled": true }
+}

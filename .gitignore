@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.wrangler/
+.dev.vars
+.env
+.env.*
+*.log
+.DS_Store
+
+# design handoff reference bundle (kept on disk, not committed)
+design_handoff_bskyhq_shell/
+
+# but DO track the templates
+!.env.example
+!web/.env.example
+!worker/.dev.vars.example

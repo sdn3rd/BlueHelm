@@ -1,0 +1,138 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --accent-strong: #38bdf8;
+  --accent-soft: rgba(56, 189, 248, 0.18);
+  /* §9.3 surface value-steps — zones are fills, not outlined boxes. */
+  --surface-app: #04060f;
+  --surface-bar: #0c1730;
+  --surface-helm: #102341;
+  --surface-inset: #0a1426;
+  --surface-tool: #0a1830;
+  --surface-card: #0a1830;
+  --surface-card-2: #0e1f3c;
+  --selection: #41526e;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  /* Brand backdrop — a cyan radial glow up top fading into the deep-navy
+   * base, mirroring the sign-in / add-account hero. Fixed so it stays put
+   * behind scrolling content. */
+  background:
+    radial-gradient(
+      1200px 600px at 82% -10%,
+      rgba(56, 189, 248, 0.08),
+      transparent 58%
+    ),
+    linear-gradient(180deg, #0a1426, #04060f 62%);
+  background-attachment: fixed;
+}
+
+/*
+ * §9 — square, "blocks of color", no line edges.
+ * 1) border-radius 0 everywhere (tiles, chips, buttons, fields, avatars).
+ * 2) hairline borders collapse to faint block-seams; regions read as
+ *    adjacent flat fills drawn from the ink/surface scale.
+ */
+*,
+*::before,
+*::after {
+  border-radius: 0 !important;
+}
+
+/* Tame the ubiquitous white hairlines into barely-there block seams so
+ * zones separate by VALUE, not by an outlined box. Cyan/heat/status
+ * borders set inline still win (they're meaningful color blocks). */
+* {
+  border-color: rgba(120, 150, 190, 0.1);
+}
+
+@layer components {
+  /* A lifted content block on the app floor — flat fill, no blur, square. */
+  .glass {
+    @apply border-0;
+    background: var(--surface-card);
+  }
+  .glass-tinted {
+    @apply border-0;
+    background: var(--surface-helm);
+  }
+  /* Buttons are flat blocks; hover lifts the fill; active states set a
+   * solid cyan block inline (see ACTIVE constants in TopPanel). */
+  .glass-button {
+    @apply border-0 px-3 py-1.5 text-sm text-ink-100 transition;
+    background: var(--surface-bar);
+  }
+  .glass-button:hover {
+    background: #16294d;
+    color: #fff;
+  }
+  .glass-input {
+    @apply w-full border-0 px-3 py-2 text-sm text-white placeholder:text-ink-400 focus:outline-none;
+    background: var(--surface-inset);
+  }
+  .glass-input:focus {
+    box-shadow: inset 0 -2px 0 var(--accent-strong);
+  }
+  .accent-text {
+    color: var(--accent-strong);
+  }
+
+  /* Hide the scrollbar but keep the element scrollable (so the command
+   * bar never pops a horizontal slider below it). */
+  .no-scrollbar {
+    scrollbar-width: none; /* Firefox */
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none; /* WebKit */
+  }
+
+  /* ── named surfaces for the shell / overlays / status strip ── */
+  .surface-app {
+    /* The workspace floor carries the same gentle brand fade — a soft cyan
+     * glow up top easing into the deep base, fixed behind scrolling tiles. */
+    background:
+      radial-gradient(
+        1100px 560px at 82% -8%,
+        rgba(56, 189, 248, 0.08),
+        transparent 58%
+      ),
+      linear-gradient(180deg, #0a1426, #04060f 60%);
+    background-attachment: fixed;
+  }
+  .surface-bar {
+    background: var(--surface-bar);
+  }
+  .surface-helm {
+    background: var(--surface-helm);
+  }
+  .surface-tool {
+    background: var(--surface-tool);
+  }
+  .surface-inset {
+    background: var(--surface-inset);
+  }
+
+  /* A summoned panel that floats OVER the workspace (§8) — solid block,
+   * hard drop so it reads above the feed without pushing it. */
+  .overlay-panel {
+    background: var(--surface-tool);
+    box-shadow: 0 18px 50px -12px rgba(0, 0, 0, 0.75);
+  }
+
+  /* Selection / active highlight — plain GREY fill, light text. No cyan
+   *  fill, no cyan edge (cyan is reserved for brand accents only). */
+  .block-active,
+  .block-selected {
+    background: var(--selection); /* #41526e grey */
+    color: #eef4fb;
+  }
+}

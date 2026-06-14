@@ -1,0 +1,24 @@
+# Copy to worker/.dev.vars for local dev, or set each via `wrangler secret put`
+# for deploys. ALL OPTIONAL — only needed for the optional OAuth sign-in flow.
+# The core app (app-password Bluesky login, browse, schedule) needs none of it.
+
+# Signs the bearer-token sessions. Use a long random string.
+SESSION_SECRET=replace-with-a-long-random-string
+
+# Grants the admin panel. Set to your own address.
+ADMIN_EMAIL=you@example.com
+
+# Google OAuth — https://console.cloud.google.com (OAuth client, web app).
+# Redirect URI: https://<your-api-host>/api/auth/google/callback
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+
+# Yandex OAuth (optional) — https://oauth.yandex.com
+YANDEX_CLIENT_ID=
+YANDEX_CLIENT_SECRET=
+
+# Apple OAuth (optional) — Apple Developer → Sign in with Apple
+APPLE_CLIENT_ID=
+APPLE_TEAM_ID=
+APPLE_KEY_ID=
+APPLE_PRIVATE_KEY=

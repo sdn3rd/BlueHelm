@@ -1,0 +1,23 @@
+{
+  "name": "BlueHelm",
+  "short_name": "BlueHelm",
+  "description": "Console-grade Bluesky operations deck — gallery-first feeds, overlap-heat, multi-account.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#04060f",
+  "theme_color": "#04060f",
+  "icons": [
+    {
+      "src": "/bluehelm-appicon.svg",
+      "type": "image/svg+xml",
+      "sizes": "any",
+      "purpose": "any"
+    },
+    {
+      "src": "/bluehelm-mark-mono.svg",
+      "type": "image/svg+xml",
+      "sizes": "any",
+      "purpose": "monochrome"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+# Security headers for the Cloudflare Pages deployment.
+#
+# The strict script-src is the real XSS control: scripts may load only from
+# our own origin and the advanced-module origin (dynamic import). No
+# 'unsafe-inline'/'unsafe-eval', so an injected <script> can't run — which is
+# the vector that could otherwise read the app-password session tokens kept in
+# browser storage. (Sessions are app-passwords only: scoped + revocable.)
+#
+# FORKERS hosting an advanced module on a different origin: add it to
+# script-src; otherwise drop the pages.dev origin.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://bluehelm-advanced.pages.dev; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; media-src 'self' https: blob:; font-src 'self' data:; connect-src 'self' https: wss:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: geolocation=(), camera=(), microphone=(), payment=(), usb=()
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
