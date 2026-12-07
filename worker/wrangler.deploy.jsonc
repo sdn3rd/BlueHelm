@@ -1,0 +1,18 @@
+{
+  // Deploy-specific config for the public workers.dev deployment.
+  // Mirrors wrangler.jsonc but drops the custom-domain route (api.bluehelm.app
+  // isn't on this account) and the D1 binding (auth/consent 503s cleanly and
+  // the app skips the consent gate when the backend is down — core
+  // app-password login + xrpc/blob proxy work without it).
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "bluehelm-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-01-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "vars": {
+    "DEFAULT_SERVICE": "https://bsky.social",
+    "TOS_VERSION": "2026-06-13"
+  },
+  "observability": { "enabled": true }
+}
