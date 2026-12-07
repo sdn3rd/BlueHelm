@@ -211,13 +211,16 @@ export function RightPanel() {
                   style={{ maxHeight: '55%' }}
                 >
                   <ActivityContext />
+                  {/* Global filter — applies to every account in the gallery. */}
+                  <FilterControls />
                   {focusHandle ? (
-                    <FilterControls scopeHandle={focusHandle} />
+                    // Per-user override for the ✎-focused account.
+                    <FilterControls scopeHandle={focusHandle} showOverlap={false} />
                   ) : (
                     <div className="px-3 py-2 text-[11px] text-ink-500">
-                      click ✎ on a user below to set their txt/img/video ·
-                      sfw/nsfw filters. each user keeps its own; toggle ◉/◯ to
-                      pick who shows in the gallery (any combination).
+                      the filter above applies to every account. click ✎ on a
+                      user below to override just that one; toggle ◉/◯ to pick
+                      who shows in the gallery (any combination).
                     </div>
                   )}
                 </div>
