@@ -111,6 +111,78 @@ export const ADULT_TAGS: ReadonlySet<string> = new Set([
   'of',
 ])
 
+/**
+ * Granular adult sub-categories for the content filter. `null` = not adult.
+ *  - suggestive : clothed/tease, underwear, generic 18+ / lewd signals
+ *  - nudity     : non-explicit nudity (nude / topless / breasts / ass)
+ *  - porn       : explicit sexual content / acts
+ *  - graphic    : gore / graphic-media (non-sexual)
+ */
+export type AdultCategory = 'suggestive' | 'nudity' | 'porn' | 'graphic'
+
+/** Moderation/self-label value → category. */
+const LABEL_CATEGORY: Record<string, AdultCategory> = {
+  porn: 'porn',
+  'sexual-content': 'porn',
+  'sexually-explicit': 'porn',
+  nudity: 'nudity',
+  sexual: 'suggestive',
+  'sexual-figurative': 'suggestive',
+  underwear: 'suggestive',
+  adult: 'suggestive',
+  nsfw: 'suggestive',
+  'graphic-media': 'graphic',
+}
+
+/** Hashtag (lowercase, no `#`) → category. Any adult tag not listed here
+ *  falls back to 'suggestive' (see adultCategory). */
+const TAG_CATEGORY: Record<string, AdultCategory> = {
+  // explicit
+  porn: 'porn',
+  xxx: 'porn',
+  hentai: 'porn',
+  rule34: 'porn',
+  r34: 'porn',
+  sex: 'porn',
+  cum: 'porn',
+  bj: 'porn',
+  oral: 'porn',
+  blowjob: 'porn',
+  anal: 'porn',
+  breeding: 'porn',
+  creampie: 'porn',
+  pussy: 'porn',
+  cock: 'porn',
+  dick: 'porn',
+  ahegao: 'porn',
+  futanari: 'porn',
+  futa: 'porn',
+  onlyfans: 'porn',
+  // nudity
+  nude: 'nudity',
+  nudes: 'nudity',
+  naked: 'nudity',
+  topless: 'nudity',
+  nudeart: 'nudity',
+  tits: 'nudity',
+  titty: 'nudity',
+  titties: 'nudity',
+  boobs: 'nudity',
+  boobies: 'nudity',
+  breasts: 'nudity',
+  ass: 'nudity',
+  buttocks: 'nudity',
+  butt: 'nudity',
+}
+
+/** Precedence when a post carries multiple signals — most explicit wins. */
+const CATEGORY_RANK: Record<AdultCategory, number> = {
+  porn: 3,
+  nudity: 2,
+  suggestive: 1,
+  graphic: 0,
+}
+
 const HASHTAG_RE = /(?:^|\s|[(\[])#([\p{L}\p{N}_-]{2,40})/gu
 
 export interface MediaThumb {
@@ -212,6 +284,46 @@ export function hasAdultTag(text: string | undefined | null): boolean {
     if (ADULT_TAGS.has(m[1].toLowerCase())) return true
   }
   return false
+}
+
+/** Most-explicit adult category among the hashtags in `text`, or null.
+ *  An adult tag with no explicit category mapping counts as 'suggestive'. */
+function adultTagCategory(text: string | undefined | null): AdultCategory | null {
+  if (!text) return null
+  const re = new RegExp(HASHTAG_RE.source, 'giu')
+  let best: AdultCategory | null = null
+  let m: RegExpExecArray | null
+  while ((m = re.exec(text)) != null) {
+    const tag = m[1].toLowerCase()
+    if (!ADULT_TAGS.has(tag)) continue
+    const cat = TAG_CATEGORY[tag] ?? 'suggestive'
+    if (best === null || CATEGORY_RANK[cat] > CATEGORY_RANK[best]) best = cat
+  }
+  return best
+}
+
+/**
+ * Classify a post into a single adult category (most explicit signal wins),
+ * or null when it carries no adult label/self-label/hashtag. Mirrors
+ * isAdultPost's signal sources so the granular filter matches the coarse one.
+ */
+export function adultCategory(p: {
+  record?: {
+    labels?: { values?: { val: string }[] }
+    text?: string
+  }
+  labels?: { val: string }[]
+  text?: string
+}): AdultCategory | null {
+  let best: AdultCategory | null = null
+  const consider = (cat: AdultCategory | null) => {
+    if (cat && (best === null || CATEGORY_RANK[cat] > CATEGORY_RANK[best])) best = cat
+  }
+  for (const l of p.labels ?? []) consider(LABEL_CATEGORY[l.val] ?? null)
+  for (const v of p.record?.labels?.values ?? []) consider(LABEL_CATEGORY[v.val] ?? null)
+  consider(adultTagCategory(p.record?.text))
+  consider(adultTagCategory(p.text))
+  return best
 }
 
 /** True when the post has a moderation label, self-label, OR

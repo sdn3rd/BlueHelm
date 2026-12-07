@@ -17,7 +17,8 @@ function corsOrigin(origin: string): string {
   if (origin === 'https://bluehelm.app' || origin === 'https://www.bluehelm.app') {
     return origin
   }
-  if (/^https:\/\/([a-z0-9-]+\.)?bluehelm\.pages\.dev$/.test(origin)) return origin
+  if (/^https:\/\/([a-z0-9-]+\.)?(bluehelm|nullview)\.pages\.dev$/.test(origin))
+    return origin
   if (/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin)) return origin
   return ''
 }

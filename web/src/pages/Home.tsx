@@ -16,7 +16,12 @@ import {
   type FeedSource,
   type PinnedSource,
 } from '../store/feedSource'
-import { useUserFilters, userFilterFor } from '../store/userFilters'
+import {
+  useUserFilters,
+  userFilterFor,
+  anyAdultOn,
+  filterPasses,
+} from '../store/userFilters'
 import { useTabs } from '../store/tabs'
 import { api, withFreshAccess } from '../api/client'
 import {
@@ -65,6 +70,8 @@ import {
   allImagesOf,
   firstImageOf,
   isAdultPost as isAdultPostShared,
+  adultCategory,
+  type AdultCategory,
 } from '../lib/embedMedia'
 import { MarkdownWithHandles } from '../components/MarkdownWithHandles'
 import {
@@ -170,8 +177,8 @@ function FeedGallery({ accountId }: { accountId: string }) {
   const toggleGalleryKind = useGalleryPrefs((s) => s.toggleKind)
   const sfw = useActivityState((s) => s.sfw)
   const setSfw = useActivityState((s) => s.setSfw)
-  const nsfw = useActivityState((s) => s.nsfw)
-  const setNsfw = useActivityState((s) => s.setNsfw)
+  const adultCats = useActivityState((s) => s.adultCats)
+  const nsfw = anyAdultOn(adultCats)
 
   // Feed source / range / pinned now live in a store so the RIGHT panel
   // can drive them (Shell B: feed controls live in the right column).
@@ -378,15 +385,17 @@ function FeedGallery({ accountId }: { accountId: string }) {
     const wantTxt = galleryKinds.includes('txt')
     const wantImg = galleryKinds.includes('img')
     const wantVid = galleryKinds.includes('vid')
-    // Sensitivity gate — both flags off intentionally shows nothing.
-    const passSens = (adult: boolean) => (adult ? nsfw : sfw)
+    // Sensitivity gate — non-adult → sfw; adult → its category flag.
+    // All flags off intentionally shows nothing.
+    const passSens = (cat: AdultCategory | null) => (cat ? adultCats[cat] : sfw)
     const out: FTile[] = []
     const seen = new Set<string>()
     for (const it of items) {
       const p = it.post
       if (!p?.uri) continue
-      const adult = isAdultPost(p)
-      if (!passSens(adult)) continue
+      const cat = adultCategory(p)
+      const adult = cat !== null
+      if (!passSens(cat)) continue
       const ms = postedMs(p)
       const author = p.author.handle
       const authorDid = p.author.did
@@ -422,7 +431,7 @@ function FeedGallery({ accountId }: { accountId: string }) {
     }
     out.sort((a, b) => b.ms - a.ms)
     return out
-  }, [items, galleryKinds, sfw, nsfw])
+  }, [items, galleryKinds, sfw, adultCats])
 
   const contributors = useMemo(
     () => new Set(tiles.map((t) => t.author)).size,
@@ -1316,6 +1325,7 @@ interface ActivityHomeItem {
   replyCount: number
   kind: ActivityKind
   isAdult: boolean
+  adultCat: AdultCategory | null
 }
 
 type ActivitySubTab =
@@ -1388,8 +1398,8 @@ function ActivityHome() {
   const setSharedSubTab = useActivityState((s) => s.setSubTab)
   const sfw = useActivityState((s) => s.sfw)
   const setSfw = useActivityState((s) => s.setSfw)
-  const nsfw = useActivityState((s) => s.nsfw)
-  const setNsfw = useActivityState((s) => s.setNsfw)
+  const adultCats = useActivityState((s) => s.adultCats)
+  const nsfw = anyAdultOn(adultCats)
   const windowHours = useActivityState((s) => s.windowHours)
   const setWindowHours = useActivityState((s) => s.setWindowHours)
   const backfilling = useActivityState((s) => s.backfilling)
@@ -1465,17 +1475,17 @@ function ActivityHome() {
   // account overrides just that one.
   const userFilters = useUserFilters((s) => s.filters)
   const globalFilter = useMemo(
-    () => ({ kinds: galleryKinds, sfw, nsfw }),
-    [galleryKinds, sfw, nsfw],
+    () => ({ kinds: galleryKinds, sfw, adultCats }),
+    [galleryKinds, sfw, adultCats],
   )
 
-  /** sfw/nsfw gate for an item, using its author's filter (override → global). */
-  function passesFlag(it: { isAdult: boolean; fromHandle: string }) {
-    const uf = userFilterFor(userFilters, it.fromHandle, globalFilter)
-    if (uf.sfw && uf.nsfw) return true
-    if (!uf.sfw && !uf.nsfw) return false
-    if (uf.sfw && !uf.nsfw) return !it.isAdult
-    return it.isAdult
+  /** sfw + per-category gate for an item, using its author's filter
+   *  (override → global). */
+  function passesFlag(it: { adultCat: AdultCategory | null; fromHandle: string }) {
+    return filterPasses(
+      userFilterFor(userFilters, it.fromHandle, globalFilter),
+      it.adultCat,
+    )
   }
 
   useEffect(() => {
@@ -1539,6 +1549,7 @@ function ActivityHome() {
                   replyCount: p.replyCount ?? 0,
                   kind,
                   isAdult: isAdultPost(p),
+                  adultCat: adultCategory(p),
                 })
               }
             } catch {
@@ -1607,6 +1618,9 @@ function ActivityHome() {
                     isAdult:
                       isAdultPost(post) ||
                       (anc ? isAdultPost(anc.ancestorPost) : false),
+                    adultCat:
+                      adultCategory(post) ??
+                      (anc ? adultCategory(anc.ancestorPost) : null),
                   })
                 }
               }
@@ -1738,6 +1752,7 @@ function ActivityHome() {
                     replyCount: p.replyCount ?? 0,
                     kind,
                     isAdult: isAdultPost(p),
+                  adultCat: adultCategory(p),
                   })
                 }
                 pages++
@@ -1815,6 +1830,9 @@ function ActivityHome() {
                   isAdult:
                     isAdultPost(post) ||
                     (anc ? isAdultPost(anc.ancestorPost) : false),
+                  adultCat:
+                    adultCategory(post) ??
+                    (anc ? adultCategory(anc.ancestorPost) : null),
                 })
               }
             } catch {
@@ -2765,7 +2783,8 @@ function AiHome() {
   const setGalleryColumns = useGalleryPrefs((s) => s.setColumns)
   const galleryKinds = useGalleryPrefs((s) => s.kinds)
   const sfw = useActivityState((s) => s.sfw)
-  const nsfw = useActivityState((s) => s.nsfw)
+  const adultCats = useActivityState((s) => s.adultCats)
+  const nsfw = anyAdultOn(adultCats)
 
   const agent = agents.find(
     (a) => a.id === aiFeedAgentId(selectedProvider) && a.apiKey.trim(),
@@ -3014,14 +3033,15 @@ Give 10-18 handles and 4-10 hashtags — favour the likers + handles inferable f
     const wantTxt = galleryKinds.includes('txt')
     const wantImg = galleryKinds.includes('img')
     const wantVid = galleryKinds.includes('vid')
-    const passSens = (adult: boolean) => (adult ? nsfw : sfw)
+    const passSens = (cat: AdultCategory | null) => (cat ? adultCats[cat] : sfw)
     const out: AiTile[] = []
     const seen = new Set<string>()
     for (const it of items) {
       const p = it.post
       if (!p?.uri) continue
-      const adult = isAdultPost(p)
-      if (!passSens(adult)) continue
+      const cat = adultCategory(p)
+      const adult = cat !== null
+      if (!passSens(cat)) continue
       const ms = postedMs(p)
       const author = p.author.handle
       const media = allImagesOf(p.embed)
@@ -3042,7 +3062,7 @@ Give 10-18 handles and 4-10 hashtags — favour the likers + handles inferable f
     }
     out.sort((a, b) => b.ms - a.ms)
     return out
-  }, [items, galleryKinds, sfw, nsfw])
+  }, [items, galleryKinds, sfw, adultCats])
 
   if (!anyKey) {
     return (

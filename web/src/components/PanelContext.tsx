@@ -13,7 +13,8 @@ import { useAccounts } from '../store/accounts'
 import { api } from '../api/client'
 import { SearchIcon, RefreshIcon } from './Icons'
 import { useTabs } from '../store/tabs'
-import { useUserFilters, userFilterFor } from '../store/userFilters'
+import { useUserFilters, userFilterFor, ADULT_CATS } from '../store/userFilters'
+import type { AdultCategory } from '../lib/embedMedia'
 import { useAiSettings, type AiProvider } from '../store/aiSettings'
 import { useAiFeed, aiFeedAgentId } from '../store/aiFeed'
 
@@ -65,6 +66,12 @@ const KIND_LABEL: Record<GalleryKind, string> = {
   img: 'image',
   vid: 'video',
 }
+const CAT_LABEL: Record<AdultCategory, string> = {
+  suggestive: 'suggestive',
+  nudity: 'nudity',
+  porn: 'porn',
+  graphic: 'graphic',
+}
 
 export function FilterControls({
   showOverlap = true,
@@ -84,25 +91,26 @@ export function FilterControls({
   const gToggleKind = useGalleryPrefs((s) => s.toggleKind)
   const gSfw = useActivityState((s) => s.sfw)
   const gSetSfw = useActivityState((s) => s.setSfw)
-  const gNsfw = useActivityState((s) => s.nsfw)
-  const gSetNsfw = useActivityState((s) => s.setNsfw)
+  const gAdultCats = useActivityState((s) => s.adultCats)
+  const gSetAdultCat = useActivityState((s) => s.setAdultCat)
   // per-user filters (activity gallery)
   const filters = useUserFilters((s) => s.filters)
   const uToggleKind = useUserFilters((s) => s.toggleKind)
   const uSetSfw = useUserFilters((s) => s.setSfw)
-  const uSetNsfw = useUserFilters((s) => s.setNsfw)
+  const uSetAdultCat = useUserFilters((s) => s.setAdultCat)
   const clearAll = useUserFilters((s) => s.clearAll)
   const overrideCount = Object.keys(filters).length
 
   const uf = scopeHandle ? userFilterFor(filters, scopeHandle) : null
   const kinds = uf ? uf.kinds : gKinds
   const sfw = uf ? uf.sfw : gSfw
-  const nsfw = uf ? uf.nsfw : gNsfw
+  const adultCats = uf ? uf.adultCats : gAdultCats
+  const nothingShows = !sfw && !adultCats.suggestive && !adultCats.nudity && !adultCats.porn && !adultCats.graphic
   const toggleKind = (k: GalleryKind) =>
     scopeHandle ? uToggleKind(scopeHandle, k) : gToggleKind(k)
   const setSfw = (v: boolean) => (scopeHandle ? uSetSfw(scopeHandle, v) : gSetSfw(v))
-  const setNsfw = (v: boolean) =>
-    scopeHandle ? uSetNsfw(scopeHandle, v) : gSetNsfw(v)
+  const setAdultCat = (cat: AdultCategory, v: boolean) =>
+    scopeHandle ? uSetAdultCat(scopeHandle, cat, v) : gSetAdultCat(cat, v)
 
   const pill = (on: boolean) =>
     clsx('px-2 py-1 text-[11px]', on ? 'block-active' : 'surface-inset text-ink-300')
@@ -130,12 +138,33 @@ export function FilterControls({
         <button type="button" onClick={() => setSfw(!sfw)} className={pill(sfw)}>
           sfw
         </button>
-        <button type="button" onClick={() => setNsfw(!nsfw)} className={pill(nsfw)}>
-          nsfw
+        <button
+          type="button"
+          onClick={() => {
+            // "18+" master toggle: off → all categories off; on → all on.
+            const turnOn = !(adultCats.suggestive || adultCats.nudity || adultCats.porn || adultCats.graphic)
+            for (const c of ADULT_CATS) setAdultCat(c, turnOn)
+          }}
+          className={pill(adultCats.suggestive || adultCats.nudity || adultCats.porn || adultCats.graphic)}
+          title="18+ — toggles all adult categories"
+        >
+          18+
         </button>
       </div>
-      {!sfw && !nsfw ? (
-        <div className="mt-1 text-[10px] text-amber-300">both off — nothing shows</div>
+      <div className="mt-1 grid grid-cols-2 gap-1">
+        {ADULT_CATS.map((c) => (
+          <button
+            key={c}
+            type="button"
+            onClick={() => setAdultCat(c, !adultCats[c])}
+            className={pill(adultCats[c])}
+          >
+            {CAT_LABEL[c]}
+          </button>
+        ))}
+      </div>
+      {nothingShows ? (
+        <div className="mt-1 text-[10px] text-amber-300">all off — nothing shows</div>
       ) : null}
       {!scopeHandle && overrideCount > 0 ? (
         <button

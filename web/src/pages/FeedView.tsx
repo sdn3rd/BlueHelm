@@ -4,7 +4,13 @@ import { AtUri } from '@atproto/api'
 import { api, withFreshAccess } from '../api/client'
 import { useAccounts } from '../store/accounts'
 import { type PostEmbedView } from '../components/PostMedia'
-import { allImagesOf, isAdultPost } from '../lib/embedMedia'
+import {
+  allImagesOf,
+  isAdultPost,
+  adultCategory,
+  type AdultCategory,
+} from '../lib/embedMedia'
+import { ADULT_CATS, ALL_ADULT_ON, type AdultCats } from '../store/userFilters'
 import { ImageLightbox, type LightboxTile } from '../components/ImageLightbox'
 import { useUI } from '../store/ui'
 
@@ -33,7 +39,6 @@ interface FeedItem {
   }
 }
 
-type NsfwFilter = 'all' | 'sfw' | 'nsfw'
 const RETENTION_MS = 24 * 60 * 60 * 1000
 const AUTOPAGE_MAX = 6
 
@@ -62,7 +67,12 @@ export function FeedView() {
   const [cursor, setCursor] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
-  const [nsfw, setNsfw] = useState<NsfwFilter>('all')
+  const [sfw, setSfw] = useState(true)
+  const [adultCats, setAdultCats] = useState<AdultCats>({ ...ALL_ADULT_ON })
+  const toggleCat = (c: AdultCategory) =>
+    setAdultCats((a) => ({ ...a, [c]: !a[c] }))
+  const anyAdult =
+    adultCats.suggestive || adultCats.nudity || adultCats.porn || adultCats.graphic
   const [autopaging, setAutopaging] = useState(false)
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null)
   const blurAdult = useUI((s) => s.blurAdult)
@@ -169,19 +179,16 @@ export function FeedView() {
   // pointing at an index that no longer exists.
   useEffect(() => {
     setLightboxIndex(null)
-  }, [nsfw])
+  }, [sfw, adultCats])
 
   const filtered = useMemo(() => {
     return items.filter((it) => {
       const p = it.post
       if (!p?.uri) return false
-      if (nsfw === 'all') return true
-      const adult = isAdultPost(p)
-      if (nsfw === 'sfw' && adult) return false
-      if (nsfw === 'nsfw' && !adult) return false
-      return true
+      const cat = adultCategory(p)
+      return cat ? adultCats[cat] : sfw
     })
-  }, [items, nsfw])
+  }, [items, sfw, adultCats])
 
   const tiles = useMemo(() => {
     type Tile = {
@@ -274,9 +281,15 @@ export function FeedView() {
 
       <div className="flex flex-wrap items-center gap-1 text-[11px]">
         <span className="text-ink-400 mr-1">filter</span>
-        <ToggleBtn label="all" active={nsfw === 'all'} onClick={() => setNsfw('all')} />
-        <ToggleBtn label="sfw" active={nsfw === 'sfw'} onClick={() => setNsfw('sfw')} />
-        <ToggleBtn label="nsfw" active={nsfw === 'nsfw'} onClick={() => setNsfw('nsfw')} />
+        <ToggleBtn label="sfw" active={sfw} onClick={() => setSfw(!sfw)} />
+        {ADULT_CATS.map((c) => (
+          <ToggleBtn
+            key={c}
+            label={c}
+            active={adultCats[c]}
+            onClick={() => toggleCat(c)}
+          />
+        ))}
         {autopaging ? (
           <span className="ml-2 text-[10px] text-ink-400">filling 24h…</span>
         ) : null}
@@ -350,7 +363,7 @@ export function FeedView() {
                   adult: tiles.filter((t) => t.adult).length,
                 }}
                 sensitivity={
-                  nsfw === 'all' ? 'all' : nsfw === 'sfw' ? 'safe' : 'adult'
+                  sfw && anyAdult ? 'all' : anyAdult ? 'adult' : 'safe'
                 }
               />
             ) : null}

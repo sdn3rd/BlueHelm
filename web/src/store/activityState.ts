@@ -1,4 +1,6 @@
 import { create } from 'zustand'
+import { ALL_ADULT_ON, type AdultCats } from './userFilters'
+import type { AdultCategory } from '../lib/embedMedia'
 
 export type ActivitySubTab =
   | 'combo'
@@ -33,10 +35,11 @@ export interface ActivitySnapshotItem {
 interface State {
   items: ActivitySnapshotItem[]
   subTab: ActivitySubTab
-  /** Independent flag pair. Both on (default) = show everything;
-   *  flip one to filter. Neither on intentionally returns empty. */
+  /** Content gate for the global (all-accounts) feed filter. `sfw` shows
+   *  non-adult posts; each adultCats flag shows posts of that category.
+   *  All off intentionally returns empty. */
   sfw: boolean
-  nsfw: boolean
+  adultCats: AdultCats
   /** How many HOURS of history to keep visible. Drives every prune
    *  + cutoff in ActivityHome / ActivityFeed / analyzeView. 1 hour
    *  to 30 days (720h). Default 24h. */
@@ -66,7 +69,7 @@ interface State {
   setItems: (items: ActivitySnapshotItem[]) => void
   setSubTab: (s: ActivitySubTab) => void
   setSfw: (b: boolean) => void
-  setNsfw: (b: boolean) => void
+  setAdultCat: (cat: AdultCategory, v: boolean) => void
   setWindowHours: (n: number) => void
   setBackfilling: (b: boolean) => void
   toggleTab: (handle: string) => void
@@ -85,7 +88,7 @@ export const useActivityState = create<State>((set) => ({
   items: [],
   subTab: 'combo',
   sfw: true,
-  nsfw: true,
+  adultCats: { ...ALL_ADULT_ON },
   windowHours: 24,
   backfilling: false,
   excludedTabs: [],
@@ -95,7 +98,8 @@ export const useActivityState = create<State>((set) => ({
   setItems: (items) => set({ items }),
   setSubTab: (subTab) => set({ subTab }),
   setSfw: (sfw) => set({ sfw }),
-  setNsfw: (nsfw) => set({ nsfw }),
+  setAdultCat: (cat, v) =>
+    set((s) => ({ adultCats: { ...s.adultCats, [cat]: v } })),
   setWindowHours: (n) =>
     set({
       windowHours: Math.max(
