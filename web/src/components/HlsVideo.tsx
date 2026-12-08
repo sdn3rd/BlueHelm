@@ -40,10 +40,32 @@ export function HlsVideo({
     let destroyed = false
     let hls: { destroy(): void } | null = null
 
+    // React does NOT reliably set the `muted` DOM *property* from the
+    // attribute — so a "muted" <video> often isn't actually muted, and
+    // the browser then blocks muted-autoplay, leaving it frozen on the
+    // first frame. Set it imperatively, every time.
+    video.muted = muted
+    video.loop = loop
+    video.playsInline = playsInline
+
+    // Autoplay attribute doesn't fire when the source is attached
+    // asynchronously (native src set below, or hls.js MSE). Kick it
+    // manually once there's data; swallow the promise rejection that
+    // non-muted or policy-blocked autoplay produces.
+    const tryPlay = () => {
+      if (!autoPlay || destroyed) return
+      const p = video.play()
+      if (p && typeof p.catch === 'function') p.catch(() => {})
+    }
+    video.addEventListener('loadeddata', tryPlay)
+
     // Safari / iOS: native HLS. canPlayType returns a non-empty string.
     if (video.canPlayType('application/vnd.apple.mpegurl')) {
       video.src = src
+      tryPlay()
       return () => {
+        destroyed = true
+        video.removeEventListener('loadeddata', tryPlay)
         video.removeAttribute('src')
         video.load()
       }
@@ -57,21 +79,27 @@ export function HlsVideo({
           const inst = new Hls({ maxBufferLength: 10, capLevelToPlayerSize: true })
           inst.loadSource(src)
           inst.attachMedia(video)
+          inst.on(Hls.Events.MANIFEST_PARSED, tryPlay)
           hls = inst
         } else {
           // Last resort — let the browser try natively.
           video.src = src
+          tryPlay()
         }
       })
       .catch(() => {
-        if (!destroyed) video.src = src
+        if (!destroyed) {
+          video.src = src
+          tryPlay()
+        }
       })
 
     return () => {
       destroyed = true
+      video.removeEventListener('loadeddata', tryPlay)
       if (hls) hls.destroy()
     }
-  }, [src])
+  }, [src, autoPlay, muted, loop, playsInline])
 
   return (
     <video
