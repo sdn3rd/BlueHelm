@@ -22,6 +22,40 @@ function proxied(url: string): string {
   return `${API_BASE}/api/media?url=${encodeURIComponent(url)}`
 }
 
+// Bound how many image byte-fetches run at once. Switching views mounts
+// dozens of tiles simultaneously; firing an unbounded burst of proxy fetches
+// saturated the connection pool and froze the view until it drained. A small
+// semaphore lets the backlog cache gradually in the background.
+const MAX_CONCURRENT_FETCHES = 6
+let activeFetches = 0
+const fetchWaiters: Array<() => void> = []
+
+async function acquireSlot(): Promise<void> {
+  if (activeFetches >= MAX_CONCURRENT_FETCHES) {
+    await new Promise<void>((resolve) => fetchWaiters.push(resolve))
+  }
+  activeFetches++
+}
+
+function releaseSlot(): void {
+  activeFetches--
+  const next = fetchWaiters.shift()
+  if (next) next()
+}
+
+// Coalesce eviction: scanning the whole media table on every write was
+// O(n²) and janked the main thread during a cache burst. Run it at most
+// once per window instead. Shared with videoCache.
+let evictScheduled = false
+export function scheduleMediaEviction(): void {
+  if (evictScheduled) return
+  evictScheduled = true
+  setTimeout(() => {
+    evictScheduled = false
+    void evictMediaIfNeeded()
+  }, 20_000)
+}
+
 function objectUrlFor(url: string, blob: Blob): string {
   const existing = objectUrls.get(url)
   if (existing) return existing
@@ -48,21 +82,32 @@ export async function ensureImageCached(
     try {
       let row = await getCachedMedia(url)
       if (!row) {
-        const res = await fetch(proxied(url))
-        if (!res.ok) return null
-        const blob = await res.blob()
-        if (!blob.size) return null
-        row = {
-          url,
-          kind: 'image',
-          postUri,
-          mime: blob.type || 'image/jpeg',
-          blob,
-          size: blob.size,
-          cachedAt: Date.now(),
+        // Gate only the expensive network+store path; cheap cache reads
+        // above stay unthrottled.
+        await acquireSlot()
+        try {
+          // Re-check: a queued sibling may have cached it while we waited.
+          row = await getCachedMedia(url)
+          if (!row) {
+            const res = await fetch(proxied(url))
+            if (!res.ok) return null
+            const blob = await res.blob()
+            if (!blob.size) return null
+            row = {
+              url,
+              kind: 'image',
+              postUri,
+              mime: blob.type || 'image/jpeg',
+              blob,
+              size: blob.size,
+              cachedAt: Date.now(),
+            }
+            await putCachedMedia(row)
+            scheduleMediaEviction()
+          }
+        } finally {
+          releaseSlot()
         }
-        await putCachedMedia(row)
-        void evictMediaIfNeeded()
       }
       return objectUrlFor(url, row.blob)
     } catch {

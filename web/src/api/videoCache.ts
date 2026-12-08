@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type Hls from 'hls.js'
-import { getCachedMedia, putCachedMedia, evictMediaIfNeeded } from '../cache/db'
+import { getCachedMedia, putCachedMedia } from '../cache/db'
+import { scheduleMediaEviction } from './mediaCache'
 
 /**
  * Normalise an HLS resource URL into a stable cache key. Bluesky's variant
@@ -62,7 +63,7 @@ export function makeCachingLoader(HlsCtor: typeof Hls): any {
                 blob,
                 size: blob.size,
                 cachedAt: Date.now(),
-              }).then(() => evictMediaIfNeeded())
+              }).then(() => scheduleMediaEviction())
             }
           } catch {
             /* caching must never break playback */
