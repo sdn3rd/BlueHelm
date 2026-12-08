@@ -9,6 +9,8 @@
  * The shape we receive is the AppView "view" form, not the raw record, so
  * URLs are pre-resolved (post.embed.images[].thumb / fullsize).
  */
+import { HlsVideo } from './HlsVideo'
+
 export interface PostEmbedView {
   $type?: string
   // images
@@ -124,11 +126,13 @@ function VideoBlock({ embed }: { embed: PostEmbedView }) {
   return (
     <div className="mt-1.5 overflow-hidden rounded-xl border border-white/10 bg-black/60">
       {embed.playlist ? (
-        <video
+        <HlsVideo
           src={embed.playlist}
           poster={embed.thumbnail}
           controls
-          playsInline
+          autoPlay={false}
+          muted={false}
+          loop={false}
           preload="none"
           className="max-h-[480px] w-full"
         />

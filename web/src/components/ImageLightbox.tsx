@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import clsx from 'clsx'
 import { AtUri } from '@atproto/api'
+import { HlsVideo } from './HlsVideo'
 
 export interface LightboxTile {
   postUri: string
@@ -372,13 +373,14 @@ export function ImageLightbox({
           // nothing to play, so we surface a hint instead of a silently
           // broken player.
           tile.playlistUrl ? (
-            <video
+            <HlsVideo
               src={tile.playlistUrl}
               poster={tile.src}
               controls
-              playsInline
               autoPlay
+              muted
               loop
+              preload="metadata"
               className="max-h-[90vh] max-w-[90vw] rounded-md"
             />
           ) : (

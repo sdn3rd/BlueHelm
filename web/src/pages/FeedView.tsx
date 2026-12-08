@@ -12,6 +12,7 @@ import {
 } from '../lib/embedMedia'
 import { ADULT_CATS, ALL_ADULT_ON, type AdultCats } from '../store/userFilters'
 import { ImageLightbox, type LightboxTile } from '../components/ImageLightbox'
+import { TilePreview } from '../components/TilePreview'
 import { useUI } from '../store/ui'
 
 interface FeedItem {
@@ -323,11 +324,11 @@ export function FeedView() {
                   className="group relative aspect-square overflow-hidden rounded-md border border-white/10 bg-white/5 hover:border-white/30"
                   title={`@${t.handle}`}
                 >
-                  <img
+                  <TilePreview
                     src={t.src}
-                    alt=""
-                    className="h-full w-full object-cover transition group-hover:scale-105"
-                    referrerPolicy="no-referrer"
+                    fullsize={t.fullsize}
+                    isVideo={t.isVideo}
+                    playlistUrl={t.playlistUrl}
                   />
                   <span className="absolute left-1 top-1 rounded-full border border-white/10 bg-ink-900/70 px-1.5 py-0.5 text-[9px] text-white">
                     @{t.handle}
