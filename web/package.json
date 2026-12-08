@@ -1,6 +1,6 @@
 {
   "name": "@bluehelm/web",
-  "version": "0.75.3",
+  "version": "0.75.4",
   "private": true,
   "type": "module",
   "scripts": {

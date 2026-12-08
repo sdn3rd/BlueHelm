@@ -59,30 +59,27 @@ export function HlsVideo({
     }
     video.addEventListener('loadeddata', tryPlay)
 
-    // Safari / iOS: native HLS. canPlayType returns a non-empty string.
-    if (video.canPlayType('application/vnd.apple.mpegurl')) {
+    // Native-HLS fallback. NOTE: we do NOT branch on canPlayType up front
+    // — Chrome on macOS returns a misleading "maybe" for the HLS MIME yet
+    // cannot actually play it, so trusting canPlayType pointed <video> at
+    // an m3u8 it couldn't decode (endless spinner, dead play button). The
+    // correct order is hls.js FIRST (it drives Chrome/Firefox/Edge and
+    // desktop Safari via MSE); native HLS is only for engines where hls.js
+    // isn't supported (iOS Safari).
+    const useNative = () => {
       video.src = src
       tryPlay()
-      return () => {
-        destroyed = true
-        video.removeEventListener('loadeddata', tryPlay)
-        video.removeAttribute('src')
-        video.load()
-      }
     }
 
-    // Everyone else: attach hls.js on top of Media Source Extensions.
     import('hls.js')
       .then(({ default: Hls }) => {
         if (destroyed) return
         if (Hls.isSupported()) {
           const inst = new Hls({
             capLevelToPlayerSize: true,
-            // Run on the main thread. hls.js spawns its worker from a
-            // blob: URL; our CSP only grants blob: under worker-src, and
-            // Firefox evaluates workers against script-src (no blob:
-            // there) and blocks it — which stalls playback forever. The
-            // clips are short, so main-thread demuxing is fine.
+            // Run on the main thread — hls.js's blob: worker trips strict
+            // CSPs (Firefox evaluates workers against script-src). Clips
+            // are short, so main-thread demuxing is fine.
             enableWorker: false,
             backBufferLength: 30,
           })
@@ -104,17 +101,15 @@ export function HlsVideo({
             }
           })
           hls = inst
+        } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+          // iOS Safari: no MSE, but native HLS works.
+          useNative()
         } else {
-          // Last resort — let the browser try natively.
-          video.src = src
-          tryPlay()
+          useNative()
         }
       })
       .catch(() => {
-        if (!destroyed) {
-          video.src = src
-          tryPlay()
-        }
+        if (!destroyed) useNative()
       })
 
     return () => {
