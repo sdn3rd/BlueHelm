@@ -51,6 +51,30 @@ export function validateService(
   return ok ? null : 'service host not in allowlist'
 }
 
+// Media (image / video) CDN hosts the browser can't fetch directly because
+// they send no CORS headers. The /api/media endpoint re-fetches server-side
+// and re-emits with our CORS so the bytes can be cached in IndexedDB.
+const MEDIA_HOST_SUFFIXES = ['cdn.bsky.app', 'video.bsky.app', 'video.cdn.bsky.app']
+
+/** Returns an error string if the media URL is not an allowed CDN, else null. */
+export function validateMediaUrl(raw: unknown): string | null {
+  if (typeof raw !== 'string' || !raw) return 'url required'
+  let u: URL
+  try {
+    u = new URL(raw)
+  } catch {
+    return 'url is not valid'
+  }
+  if (u.protocol !== 'https:') return 'url must be https'
+  if (u.port && u.port !== '443') return 'url port not allowed'
+  if (u.username || u.password) return 'url must not embed credentials'
+  if (isPrivateHost(u.hostname)) return 'url host not allowed'
+  const ok = MEDIA_HOST_SUFFIXES.some(
+    (s) => u.hostname === s || u.hostname.endsWith('.' + s),
+  )
+  return ok ? null : 'url host not in media allowlist'
+}
+
 // The method part (before any "?") must be a bare NSID under a known
 // namespace — no slash / dot-dot, so the caller can't escape /xrpc/. The
 // query part (after "?") may carry at:// URIs etc, so slashes are fine there

@@ -10,6 +10,8 @@
  * URLs are pre-resolved (post.embed.images[].thumb / fullsize).
  */
 import { HlsVideo } from './HlsVideo'
+import { CachedImg } from './CachedImg'
+import { useCachedImage } from '../api/mediaCache'
 
 export interface PostEmbedView {
   $type?: string
@@ -105,12 +107,10 @@ function ImageGrid({
           className="block overflow-hidden rounded-xl border border-white/10 bg-black/40"
           title={im.alt ?? ''}
         >
-          <img
-            src={im.thumb ?? im.fullsize}
+          <CachedImg
+            url={im.thumb ?? im.fullsize}
             alt={im.alt ?? ''}
             className="h-full w-full object-cover"
-            referrerPolicy="no-referrer"
-            loading="lazy"
           />
         </a>
       ))}
@@ -119,16 +119,15 @@ function ImageGrid({
 }
 
 function VideoBlock({ embed }: { embed: PostEmbedView }) {
-  // Bluesky AppView returns an HLS playlist (.m3u8). Native <video> on
-  // Safari plays it directly; Chrome needs hls.js. For MVP we lean on
-  // browser support + show the thumbnail with a "open on bsky.app" hint
-  // when playback isn't available.
+  // Bluesky AppView returns an HLS playlist (.m3u8), played via hls.js
+  // (see HlsVideo). The poster is cached locally so it survives deletion.
+  const poster = useCachedImage(embed.thumbnail)
   return (
     <div className="mt-1.5 overflow-hidden rounded-xl border border-white/10 bg-black/60">
       {embed.playlist ? (
         <HlsVideo
           src={embed.playlist}
-          poster={embed.thumbnail}
+          poster={poster ?? embed.thumbnail}
           controls
           autoPlay={false}
           muted={false}
@@ -137,11 +136,10 @@ function VideoBlock({ embed }: { embed: PostEmbedView }) {
           className="max-h-[480px] w-full"
         />
       ) : embed.thumbnail ? (
-        <img
-          src={embed.thumbnail}
+        <CachedImg
+          url={embed.thumbnail}
           alt={embed.alt ?? ''}
           className="max-h-[480px] w-full object-cover"
-          referrerPolicy="no-referrer"
         />
       ) : null}
     </div>

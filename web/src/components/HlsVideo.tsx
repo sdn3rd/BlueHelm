@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { makeCachingLoader } from '../api/videoCache'
 
 interface Props {
   /** HLS playlist (.m3u8). Bluesky's AppView serves video as HLS. */
@@ -82,6 +83,10 @@ export function HlsVideo({
             // are short, so main-thread demuxing is fine.
             enableWorker: false,
             backBufferLength: 30,
+            // Write-through cache: playlists + segments persist to
+            // IndexedDB so a watched video keeps playing after the source
+            // post is deleted.
+            loader: makeCachingLoader(Hls),
           })
           inst.loadSource(src)
           inst.attachMedia(video)

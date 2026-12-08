@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { authApp, type AuthEnv } from './auth/routes'
-import { validatePath, validateService } from './proxyGuard'
+import { validatePath, validateService, validateMediaUrl } from './proxyGuard'
 
 type Env = AuthEnv & {
   DEFAULT_SERVICE: string
@@ -160,6 +160,35 @@ app.post('/api/blob', async (c) => {
     status: r.status,
     headers: { 'Content-Type': 'application/json' },
   })
+})
+
+// ─────────── media proxy ───────────
+// GET /api/media?url=<cdn url> — server-side fetch of a Bluesky image/video
+// CDN asset (which sends no CORS headers), re-emitted with our CORS so the
+// browser can read the bytes and cache them in IndexedDB. Host-allowlisted
+// to the bsky CDNs; no SSRF surface. Range requests pass through for video.
+app.get('/api/media', async (c) => {
+  const url = c.req.query('url')
+  const bad = validateMediaUrl(url)
+  if (bad) return c.json({ error: bad }, 400)
+  const range = c.req.header('range')
+  const upstream = await fetch(url as string, {
+    headers: range ? { Range: range } : {},
+    // Don't forward cookies / auth; this is public CDN content.
+    redirect: 'follow',
+  })
+  const headers = new Headers()
+  const ct = upstream.headers.get('content-type')
+  if (ct) headers.set('Content-Type', ct)
+  const cl = upstream.headers.get('content-length')
+  if (cl) headers.set('Content-Length', cl)
+  const cr = upstream.headers.get('content-range')
+  if (cr) headers.set('Content-Range', cr)
+  const ar = upstream.headers.get('accept-ranges')
+  if (ar) headers.set('Accept-Ranges', ar)
+  // Long cache — these URLs are content-addressed (immutable).
+  headers.set('Cache-Control', 'public, max-age=31536000, immutable')
+  return new Response(upstream.body, { status: upstream.status, headers })
 })
 
 app.notFound((c) => c.json({ error: 'not found' }, 404))

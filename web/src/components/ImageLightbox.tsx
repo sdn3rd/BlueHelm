@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import clsx from 'clsx'
 import { AtUri } from '@atproto/api'
 import { HlsVideo } from './HlsVideo'
+import { useCachedImage } from '../api/mediaCache'
 
 export interface LightboxTile {
   postUri: string
@@ -165,6 +166,9 @@ export function ImageLightbox({
     // None match — close.
     onClose()
   }, [tiles, index, sensitivity, onIndex, onClose])
+
+  // Cache the full still locally so it survives the post's deletion.
+  const cachedFull = useCachedImage(tile?.fullsize ?? tile?.src, tile?.postUri)
 
   if (!tile) return null
   const link = bskyPostUrl(tile.postUri)
@@ -411,7 +415,7 @@ export function ImageLightbox({
           />
         ) : (
           <img
-            src={tile.fullsize ?? tile.src}
+            src={cachedFull ?? tile.fullsize ?? tile.src}
             alt={tile.alt ?? ''}
             className={clsx(
               'max-h-[90vh] max-w-[90vw] cursor-pointer rounded-md object-contain',

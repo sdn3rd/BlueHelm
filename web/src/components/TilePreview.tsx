@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { HlsVideo } from './HlsVideo'
+import { useCachedImage } from '../api/mediaCache'
 
 interface Props {
   /** Static poster URL (always present). Used as the image source for
@@ -76,6 +77,11 @@ export function TilePreview({ src, fullsize, isVideo, playlistUrl }: Props) {
   // the lightbox for full playback on touch devices.
   const [hovered, setHovered] = useState(false)
 
+  // Cache the displayed still (the image itself, or a video's poster frame)
+  // locally so it survives the source post being deleted.
+  const stillUrl = isVideo ? src : (fullsize ?? src)
+  const cachedStill = useCachedImage(stillUrl)
+
   return (
     <div
       className="relative h-full w-full"
@@ -85,12 +91,12 @@ export function TilePreview({ src, fullsize, isVideo, playlistUrl }: Props) {
       {playable && hovered ? (
         <HlsVideo
           src={playlistUrl}
-          poster={src}
+          poster={cachedStill ?? src}
           className="h-full w-full object-cover transition group-hover:scale-105"
         />
       ) : (
         <img
-          src={isVideo ? src : (fullsize ?? src)}
+          src={cachedStill ?? stillUrl}
           alt=""
           className="h-full w-full object-cover transition group-hover:scale-105"
           referrerPolicy="no-referrer"

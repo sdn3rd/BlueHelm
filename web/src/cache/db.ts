@@ -257,6 +257,27 @@ export interface FailureLogRow {
 
 
 
+/**
+ * Locally-cached media bytes (images + HLS video playlists/segments) keyed
+ * by their CDN URL. Stored as real Blobs so the actual pixels/frames survive
+ * even if the source post is later deleted and the CDN drops the blob. Images
+ * are fetched through the worker's /api/media proxy (the bsky image CDN sends
+ * no CORS headers); video HLS resources are fetched directly (video CDN sends
+ * CORS) by a caching hls.js loader.
+ */
+export interface CachedMediaRow {
+  /** The original CDN URL — primary key. */
+  url: string
+  /** 'image' (incl. video posters) or 'video' (HLS playlist/segment). */
+  kind: 'image' | 'video'
+  /** Owning post URI when known, for association / future eviction. */
+  postUri?: string
+  mime: string
+  blob: Blob
+  size: number
+  cachedAt: number
+}
+
 class BlueHelmDB extends Dexie {
   records!: Table<CachedRecordRow, [string, string, string]>
   posts!: Table<CachedPostRow, string>
@@ -268,6 +289,7 @@ class BlueHelmDB extends Dexie {
   deleted_records!: Table<DeletedRecordRow, string>
   liker_records!: Table<LikerRecordRow, string>
   failure_log!: Table<FailureLogRow, string>
+  media!: Table<CachedMediaRow, string>
 
   constructor() {
     super('bluehelm')
@@ -380,6 +402,27 @@ class BlueHelmDB extends Dexie {
       liker_records:
         'id, targetHandle, [targetHandle+sourceKind], [targetHandle+postUri], [targetHandle+likerDid], likerDid, likedAt, fetchedAt',
       failure_log: 'id, accountDid, actionId, occurredAt',
+    })
+    // v8 — media: local blob cache of image/video bytes so content survives
+    // post deletion. Keyed by CDN url; indexed by kind / postUri / cachedAt
+    // for eviction.
+    this.version(8).stores({
+      records:
+        '[handle+collection+rkey], [handle+collection], handle, collection, fetched_at',
+      posts: 'uri, did, fetched_at',
+      profiles: 'did, &handle, fetched_at',
+      scheduled_actions:
+        'id, accountDid, [accountDid+status], status, runAt, kind, createdAt',
+      scheduled_media: 'id, accountDid, createdAt',
+      pull_meta: 'id, [handle+collection], handle, collection, lastPulledAt',
+      pull_manifest:
+        'id, [handle+collection], handle, collection, lastFullWalkAt, completed',
+      deleted_records:
+        'id, [handle+collection], handle, collection, rkey, noticedAt',
+      liker_records:
+        'id, targetHandle, [targetHandle+sourceKind], [targetHandle+postUri], [targetHandle+likerDid], likerDid, likedAt, fetchedAt',
+      failure_log: 'id, accountDid, actionId, occurredAt',
+      media: 'url, kind, postUri, cachedAt',
     })
   }
 }
@@ -809,6 +852,54 @@ export async function listFailures(accountDid?: string): Promise<FailureLogRow[]
 
 export async function clearFailures(): Promise<void> {
   await db.failure_log.clear()
+}
+
+// ─────────── media blob cache ───────────
+
+/** Cap on total cached media bytes before oldest entries are evicted. */
+const MEDIA_CACHE_CAP_BYTES = 750 * 1024 * 1024 // 750 MB
+
+export async function getCachedMedia(
+  url: string,
+): Promise<CachedMediaRow | undefined> {
+  return await db.media.get(url)
+}
+
+export async function hasCachedMedia(url: string): Promise<boolean> {
+  return (await db.media.where('url').equals(url).count()) > 0
+}
+
+export async function putCachedMedia(row: CachedMediaRow): Promise<void> {
+  await db.media.put(row)
+}
+
+export async function totalCachedMediaBytes(): Promise<number> {
+  let total = 0
+  await db.media.each((r) => {
+    total += r.size || 0
+  })
+  return total
+}
+
+/** Evict oldest media (by cachedAt) until under the cap. Cheap no-op when
+ *  we're already under budget. Called opportunistically after writes. */
+export async function evictMediaIfNeeded(
+  capBytes: number = MEDIA_CACHE_CAP_BYTES,
+): Promise<void> {
+  const total = await totalCachedMediaBytes()
+  if (total <= capBytes) return
+  let over = total - capBytes
+  const victims: string[] = []
+  // orderBy cachedAt → oldest first.
+  await db.media.orderBy('cachedAt').until(() => over <= 0).each((r) => {
+    victims.push(r.url)
+    over -= r.size || 0
+  })
+  if (victims.length) await db.media.bulkDelete(victims)
+}
+
+export async function clearCachedMedia(): Promise<void> {
+  await db.media.clear()
 }
 
 export async function countRecentFailures(sinceMs: number): Promise<number> {
