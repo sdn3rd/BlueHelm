@@ -78,14 +78,19 @@ export function HlsVideo({
         if (Hls.isSupported()) {
           const inst = new Hls({
             capLevelToPlayerSize: true,
-            enableWorker: true,
+            // Run on the main thread. hls.js spawns its worker from a
+            // blob: URL; our CSP only grants blob: under worker-src, and
+            // Firefox evaluates workers against script-src (no blob:
+            // there) and blocks it — which stalls playback forever. The
+            // clips are short, so main-thread demuxing is fine.
+            enableWorker: false,
             backBufferLength: 30,
           })
           inst.loadSource(src)
           inst.attachMedia(video)
           inst.on(Hls.Events.MANIFEST_PARSED, tryPlay)
-          // Recover from transient network / media errors instead of
-          // spinning forever on the first stall.
+          // Recover from transient errors instead of spinning forever on
+          // the first stall. Only hard-destroy on an unrecoverable error.
           inst.on(Hls.Events.ERROR, (_evt, data) => {
             if (!data?.fatal) return
             if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
@@ -93,6 +98,8 @@ export function HlsVideo({
             } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
               inst.recoverMediaError()
             } else {
+              // eslint-disable-next-line no-console
+              console.warn('[HlsVideo] fatal error', data.type, data.details)
               inst.destroy()
             }
           })
