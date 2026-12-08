@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { HlsVideo } from './HlsVideo'
 
 interface Props {
@@ -66,10 +67,22 @@ export function TilePreview({ src, fullsize, isVideo, playlistUrl }: Props) {
   const isAnimated =
     !isVideo && !!fullsize && /\.(gif|mp4|webm)(\?|$)/i.test(fullsize)
   const kind: Kind = isVideo ? 'video' : isAnimated ? 'gif' : 'image'
+  const playable = isVideo && !!playlistUrl
+
+  // Grids can hold dozens of video tiles; browsers cap concurrent
+  // MSE/hls.js players, so autoplaying them all just spins forever.
+  // Show the poster by default and only spin up hls.js while hovered
+  // (plus the lightbox, which plays one at a time). Click still opens
+  // the lightbox for full playback on touch devices.
+  const [hovered, setHovered] = useState(false)
 
   return (
-    <div className="relative h-full w-full">
-      {isVideo && playlistUrl ? (
+    <div
+      className="relative h-full w-full"
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+    >
+      {playable && hovered ? (
         <HlsVideo
           src={playlistUrl}
           poster={src}
@@ -77,7 +90,7 @@ export function TilePreview({ src, fullsize, isVideo, playlistUrl }: Props) {
         />
       ) : (
         <img
-          src={fullsize ?? src}
+          src={isVideo ? src : (fullsize ?? src)}
           alt=""
           className="h-full w-full object-cover transition group-hover:scale-105"
           referrerPolicy="no-referrer"

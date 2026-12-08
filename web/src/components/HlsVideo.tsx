@@ -76,10 +76,26 @@ export function HlsVideo({
       .then(({ default: Hls }) => {
         if (destroyed) return
         if (Hls.isSupported()) {
-          const inst = new Hls({ maxBufferLength: 10, capLevelToPlayerSize: true })
+          const inst = new Hls({
+            capLevelToPlayerSize: true,
+            enableWorker: true,
+            backBufferLength: 30,
+          })
           inst.loadSource(src)
           inst.attachMedia(video)
           inst.on(Hls.Events.MANIFEST_PARSED, tryPlay)
+          // Recover from transient network / media errors instead of
+          // spinning forever on the first stall.
+          inst.on(Hls.Events.ERROR, (_evt, data) => {
+            if (!data?.fatal) return
+            if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+              inst.startLoad()
+            } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+              inst.recoverMediaError()
+            } else {
+              inst.destroy()
+            }
+          })
           hls = inst
         } else {
           // Last resort — let the browser try natively.
